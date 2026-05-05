@@ -53,7 +53,7 @@ export const authApi = Api.injectEndpoints({
         url: `${authPath}/${AUTH_ENDPOINTS.LOGOUT}`,
         method: "POST",
       }),
-      invalidatesTags: ["Auth", "User"],
+      
     }),
     getMe: builder.query<AuthPayload, void>({
       query: () => `${authPath}/${AUTH_ENDPOINTS.ME}`,
@@ -61,6 +61,7 @@ export const authApi = Api.injectEndpoints({
     }),
     refreshToken: builder.mutation<AuthPayload, void>({
       query: () => ({
+        
         url: `${authPath}/${AUTH_ENDPOINTS.REFRESH}`,
         method: "POST",
       }),

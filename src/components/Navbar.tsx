@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ROUTES } from "../constants/routes";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
-import { useGetMeQuery } from "../store/services/authApi";
+import { useGetMeQuery, useLogoutMutation } from "../store/services/authApi";
 import { getAuth, resetAuthState } from "../store/slices/authSlice";
 
 function Navbar() {
@@ -9,13 +9,21 @@ function Navbar() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { isLoading, isFetching } = useGetMeQuery();
+  const [logout]=useLogoutMutation()
 
   const isAuthBootstrapLoading = (isLoading || isFetching);
   const displayName = auth.user?.userName || auth.user?.email || "Player";
 
-  const handleLogout = () => {
-    dispatch(resetAuthState());
-    navigate(ROUTES.dashboard);
+  const handleLogout = async() => {
+     try {
+       await logout().unwrap()
+       dispatch(resetAuthState());
+       navigate(ROUTES.dashboard);
+     } catch (error) {
+       console.log("Logout Error:", error);
+       
+     }
+    
   };
 
   return (
