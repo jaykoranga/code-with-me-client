@@ -1,10 +1,12 @@
 import { configureStore } from "@reduxjs/toolkit";
 import authReducer from "./slices/authSlice";
+import roomReducer from "./slices/roomSlice";
 import { Api } from "./services/Api";
 
 export const store = configureStore({
   reducer: {
     auth: authReducer,
+    room: roomReducer,
     [Api.reducerPath]: Api.reducer,
   },
   middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(Api.middleware),

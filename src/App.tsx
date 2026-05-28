@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import { ROUTES } from "./constants/routes";
-import DashboardPage from "./pages/Dashboard";
+import DashboardPage from "./pages/dashboard/Dashboard";
 import LoginPage from "./pages/Login";
 import SignInPage from "./pages/SignIn";
 import { useGetMeQuery } from "./store/services/authApi";

@@ -11,17 +11,17 @@ function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
 
-  const navigate=useNavigate()
-
+  const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
   const handleSubmit = async () => {
     try {
-      
+      setErrorMsg("");
       if (!email || !password) {
-        alert("email password cannot be empty");
-        throw new Error("email password cannot be empty");
+        setErrorMsg("Email and password cannot be empty");
+        return;
       }
 
       const body = { email, password };
@@ -29,7 +29,6 @@ function LoginPage() {
       
       dispatch(
         setAuthSession({
-          
           user: {
             email: response.user.email,
             userName: response.user.userName,
@@ -39,30 +38,25 @@ function LoginPage() {
             wins: response.user.wins,
             loss: response.user.losses,
           },
-          isLoggedIn:true,
+          isLoggedIn: true,
           status: STATUS.SUCCESS,
         }),
       );
 
-
-        //navigate to dashboard
-        navigate(ROUTES.dashboard)
-     
-    } 
-    catch (error) {
-      console.error("Login Error:",error);
-      return
-    }
-    finally{
-      setEmail("")
-      setPassword("")
+      navigate(ROUTES.dashboard);
+    } catch (err: any) {
+      console.error("Login Error:", err);
+      if (err.status === "FETCH_ERROR") {
+        setErrorMsg("Unable to connect to the server. Please check if the backend server is running.");
+      } else if (err.data?.message) {
+        setErrorMsg(err.data.message);
+      } else {
+        setErrorMsg("Login failed. Please check your credentials and try again.");
+      }
+    } finally {
+      setPassword(""); // only clear password to let user retry easily
     }
   };
-
-  // if (isError) {
-  //   console.log(error);
-  //   alert("some login error ");
-  // }
 
   return (
     <main className="min-h-screen bg-slate-950 px-6 py-10 text-slate-100">
@@ -70,7 +64,18 @@ function LoginPage() {
         <h1 className="mb-2 text-2xl font-bold">Login</h1>
         <p className="mb-6 text-sm text-slate-400">Welcome back.</p>
 
-        <div  className="space-y-4">
+        {errorMsg && (
+          <div className="mb-4 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-400">
+            <div className="flex items-start gap-2.5">
+              <svg className="mt-0.5 h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              <span>{errorMsg}</span>
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-4">
           <label className="block text-sm font-medium">
             Email
             <input
