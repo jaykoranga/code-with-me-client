@@ -11,6 +11,7 @@ export const STATUS = {
 export type Status = (typeof STATUS)[keyof typeof STATUS];
 
 export interface User {
+  id: string | null;
   email: string | null;
   userName: string | null;
   about: string;
@@ -34,6 +35,7 @@ export interface AuthSessionPayload {
 }
 
 const defaultUser: User = {
+  id: null,
   email: null,
   userName: null,
   about: "",
@@ -111,6 +113,7 @@ export const getAuth = (state: RootState) => state.auth;
 
 export const getStatus = (state: RootState) => state.auth.status;
 export const getUser = (state: RootState) => state.auth.user;
+export const getUserId = (state: RootState) => state.auth.user?.id ?? null;
 export const getEmail = (state: RootState) => state.auth.user?.email ?? null;
 export const getUserName = (state: RootState) => state.auth.user?.userName ?? null;
 export const getAbout = (state: RootState) => state.auth.user?.about ?? "";

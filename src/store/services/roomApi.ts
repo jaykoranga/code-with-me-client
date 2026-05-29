@@ -30,6 +30,15 @@ export const roomApi = Api.injectEndpoints({
         method: "POST",
       }),
     }),
+    getRoom: builder.query<{ room: RoomDetails }, string>({
+      query: (roomId) => `room/get/${roomId}`,
+    }),
+    leaveRoom: builder.mutation<{ room: RoomDetails }, string>({
+      query: (roomId) => ({
+        url: `room/leave/${roomId}`,
+        method: "POST",
+      }),
+    }),
   }),
   overrideExisting: false,
 });
@@ -37,4 +46,6 @@ export const roomApi = Api.injectEndpoints({
 export const {
   useCreateRoomMutation,
   useJoinRoomMutation,
+  useGetRoomQuery,
+  useLeaveRoomMutation,
 } = roomApi;

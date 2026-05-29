@@ -30,6 +30,7 @@ function LoginPage() {
       dispatch(
         setAuthSession({
           user: {
+            id: response.user.id,
             email: response.user.email,
             userName: response.user.userName,
             about: response.user.about,

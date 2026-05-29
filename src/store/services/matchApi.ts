@@ -1,1 +1,66 @@
+import { Api } from "./Api";
 
+export interface MatchQuestionBoilerPlate {
+  language: string;
+  code: string;
+  runnerCode?: string;
+  description?: string;
+}
+
+export interface MatchQuestion {
+  id: string;
+  name: string;
+  description: string;
+  difficulty: string;
+  boilerPlate: MatchQuestionBoilerPlate[];
+}
+
+export interface MatchDetails {
+  id: string;
+  status: string;
+  players: string[];
+  questions: MatchQuestion[];
+  startedAt: string;
+  winner?: string;
+  resultType?: string;
+}
+
+export interface MatchResponse {
+  message: string;
+  match: MatchDetails;
+}
+
+export interface ForfeitResponse {
+  message: string;
+  matchEnded: boolean;
+  winner?: string;
+  match: MatchDetails;
+}
+
+export const matchApi = Api.injectEndpoints({
+  endpoints: (builder) => ({
+    initiateMatchmaking: builder.mutation<MatchResponse, { roomId: string }>({
+      query: (body) => ({
+        url: "match/initiate",
+        method: "POST",
+        body,
+      }),
+    }),
+    getMatchDetails: builder.query<MatchResponse, string>({
+      query: (matchId) => `match/${matchId}`,
+    }),
+    forfeitMatch: builder.mutation<ForfeitResponse, string>({
+      query: (matchId) => ({
+        url: `match/${matchId}/forfeit`,
+        method: "POST",
+      }),
+    }),
+  }),
+  overrideExisting: false,
+});
+
+export const {
+  useInitiateMatchmakingMutation,
+  useGetMatchDetailsQuery,
+  useForfeitMatchMutation,
+} = matchApi;
