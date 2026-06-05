@@ -5,6 +5,7 @@ import { getAuth } from "../store/slices/authSlice";
 import { useEffect } from "react";
 import { ROUTES } from "../constants/routes";
 import { useGetRoomQuery, useLeaveRoomMutation } from "../store/services/roomApi";
+import { useInitiateMatchmakingMutation } from "../store/services/matchApi";
 
 function LobbyPage() {
   const { roomId } = useParams<{ roomId: string }>();
@@ -13,12 +14,13 @@ function LobbyPage() {
   const auth = useAppSelector(getAuth);
   const room = useAppSelector(getCurrentRoom);
 
-  // Fetch room details from the API if not already in Redux
+  // Fetch room details from the API - poll every 3 seconds to check for start status
   const { data: fetchedRoom, error: fetchError, isLoading: isRoomLoading } = useGetRoomQuery(roomId || "", {
-    skip: !roomId || !!room,
+    skip: !roomId,
+    pollingInterval: 3000,
   });
 
-  // leave the lobby using api
+  const [initiateMatchmaking, { isLoading: isStarting }] = useInitiateMatchmakingMutation();
   const [leaveRoom] = useLeaveRoomMutation();
 
   // Redirect to login if user is unauthenticated and auth state loaded
@@ -35,8 +37,21 @@ function LobbyPage() {
     }
   }, [fetchedRoom, dispatch]);
 
-  const handleStartBattle = () => {
-    navigate(`/battle/${roomId}`);
+  // Redirect all players in the lobby to the battle page once room status becomes active
+  useEffect(() => {
+    if (room?.status === "active" && room?.matchID) {
+      navigate(`/battle/${roomId}`);
+    }
+  }, [room?.status, room?.matchID, roomId, navigate]);
+
+  const handleStartBattle = async () => {
+    try {
+      await initiateMatchmaking({ roomId: roomId || "" }).unwrap();
+      navigate(`/battle/${roomId}`);
+    } catch (e: any) {
+      console.error("Error starting match:", e);
+      alert(e?.data?.message || "Failed to start match");
+    }
   };
 
   const handleLeaveLobby = async () => {
@@ -191,9 +206,10 @@ function LobbyPage() {
             {isCreator ? (
               <button
                 onClick={handleStartBattle}
-                className="w-full sm:w-auto py-2.5 px-6 rounded bg-emerald-500 text-slate-950 hover:bg-emerald-400 font-bold transition-all text-xs shadow-[0_0_12px_rgba(16,185,129,0.3)]"
+                disabled={isStarting}
+                className="w-full sm:w-auto py-2.5 px-6 rounded bg-emerald-500 text-slate-950 hover:bg-emerald-400 font-bold transition-all text-xs shadow-[0_0_12px_rgba(16,185,129,0.3)] disabled:opacity-50"
               >
-                $ execute start_match
+                {isStarting ? "$ starting_match..." : "$ execute start_match"}
               </button>
             ) : (
               <div className="text-xs text-slate-500 italic flex items-center space-x-1.5">

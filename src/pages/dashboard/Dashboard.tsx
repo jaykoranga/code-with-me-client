@@ -2,7 +2,7 @@ import { useAppSelector, useAppDispatch } from "../../store/hooks";
 import { getAuth } from "../../store/slices/authSlice";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "../../constants/routes";
-import { mockPublicRooms, getMockMyRooms } from "../../data/mockDashboardData";
+import { mockPublicRooms } from "../../data/mockDashboardData";
 import { WelcomeBanner } from "./components/WelcomeBanner";
 import { BattleStats } from "./components/BattleStats";
 import { MyActiveRooms } from "./components/MyActiveRooms";
@@ -10,9 +10,10 @@ import { PublicRooms } from "./components/PublicRooms";
 import { LandingPreview } from "./components/LandingPreview";
 import { useState } from "react";
 import { setCurrentRoom } from "../../store/slices/roomSlice";
-import { useCreateRoomMutation, useJoinRoomMutation } from "../../store/services/roomApi";
+import { useCreateRoomMutation, useJoinRoomMutation, useGetMyRoomsQuery, useGetJoinedRoomsQuery, useLazyIsParticipantQuery } from "../../store/services/roomApi";
 import { CreateRoomModal } from "./components/CreateRoomModal";
 import { JoinRoomModal } from "./components/JoinRoomModal";
+import { RoomItem } from "../../data/mockDashboardData";
 
 function DashboardPage() {
   const auth = useAppSelector(getAuth);
@@ -30,9 +31,43 @@ function DashboardPage() {
   // RTK Query Mutations
   const [createRoom, { isLoading: isCreating }] = useCreateRoomMutation();
   const [joinRoom, { isLoading: isJoining }] = useJoinRoomMutation();
+  const [triggerIsParticipant] = useLazyIsParticipantQuery();
 
-  // Load user-specific mock active rooms
-  const myRooms = getMockMyRooms(auth.user?.userName || "You");
+  // Fetch user's created and joined rooms from the API
+  const { data: createdRoomsData } = useGetMyRoomsQuery(undefined, { skip: !auth.isLoggedIn });
+  const { data: joinedRoomsData } = useGetJoinedRoomsQuery(undefined, { skip: !auth.isLoggedIn });
+
+  const createdRooms = createdRoomsData?.rooms || [];
+  const joinedRooms = joinedRoomsData?.rooms || [];
+
+  // Combine both created and joined rooms into a unified RoomItem array without duplicates
+  const myRooms: RoomItem[] = [...createdRooms].map(r => ({
+    id: r.id,
+    name: r.name,
+    inviteCode: r.inviteCode,
+    numberOfUsers: r.numberOfUsers,
+    maxParticipants: r.maxParticipants,
+    difficulty: r.difficulty as "easy" | "medium" | "hard",
+    status: r.status as "waiting" | "active" | "completed",
+    createdByUsername: r.createdBy === auth.user?.id ? (auth.user?.userName || "You") : "Creator",
+    role: "creator"
+  }));
+
+  joinedRooms.forEach((r) => {
+    if (!myRooms.some((cr) => cr.id === r.id)) {
+      myRooms.push({
+        id: r.id,
+        name: r.name,
+        inviteCode: r.inviteCode,
+        numberOfUsers: r.numberOfUsers,
+        maxParticipants: r.maxParticipants,
+        difficulty: r.difficulty as "easy" | "medium" | "hard",
+        status: r.status as "waiting" | "active" | "completed",
+        createdByUsername: r.createdBy === auth.user?.id ? (auth.user?.userName || "You") : "Creator",
+        role: "member"
+      });
+    }
+  });
 
   // User Stats
   const totalMatches = auth.user?.totalMatch || 0;
@@ -43,8 +78,17 @@ function DashboardPage() {
     navigate(path);
   };
 
-  const handleEnterRoom = (roomId: string, status: string) => {
-    navigate(status === "active" ? `/battle/${roomId}` : `/room/${roomId}`);
+  const handleEnterRoom = async(roomId: string) => {
+     try {
+      const query = await triggerIsParticipant({ roomId }).unwrap();
+      if(query.isParticipant){
+        navigate(`/room/${roomId}`);
+      } else {
+        setIsJoinOpen(true);
+      }
+     } catch (error) {
+      console.error("Error checking participant status:", error);
+     }
   };
 
   // Handle Room Creation

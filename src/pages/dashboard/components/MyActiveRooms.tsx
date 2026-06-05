@@ -51,8 +51,12 @@ export const MyActiveRooms: React.FC<MyActiveRoomsProps> = ({
                     <h3 className="text-xs font-bold text-slate-200 tracking-tight font-mono">
                       &gt; {room.name}
                     </h3>
-                    <span className="rounded border border-slate-800 bg-slate-950 px-1 py-0.5 text-[9px] font-mono text-slate-500 uppercase">
-                      {room.role}
+                    <span className={`rounded border px-1.5 py-0.5 text-[9px] font-mono uppercase font-bold tracking-wider ${
+                      room.role === "creator"
+                        ? "border-cyan-500/30 text-cyan-400 bg-cyan-950/10"
+                        : "border-slate-800 bg-slate-950 text-slate-500"
+                    }`}>
+                      {room.role === "creator" ? "Created" : "Joined"}
                     </span>
                   </div>
                   <p className="mt-1.5 text-[11px] font-mono text-slate-500">
@@ -90,13 +94,9 @@ export const MyActiveRooms: React.FC<MyActiveRoomsProps> = ({
 
                 <button
                   onClick={() => onEnterRoom(room.id, room.status)}
-                  className={`rounded px-2.5 py-1 text-[10px] font-semibold border transition ${
-                    room.status === "active"
-                      ? "bg-rose-500/10 text-rose-400 border-rose-500/20 hover:bg-rose-500 hover:text-slate-950 hover:border-rose-500 hover:shadow-[0_0_8px_rgba(244,63,94,0.15)]"
-                      : "bg-slate-900 text-slate-350 border-slate-800 hover:bg-slate-800 hover:text-slate-100"
-                  }`}
+                  className="rounded px-2.5 py-1 text-[10px] font-semibold border transition bg-slate-900 text-slate-350 border-slate-800 hover:bg-slate-850 hover:text-slate-100"
                 >
-                  {room.status === "active" ? "enter_battle()" : "enter_lobby()"}
+                  enter_room()
                 </button>
               </div>
             </div>

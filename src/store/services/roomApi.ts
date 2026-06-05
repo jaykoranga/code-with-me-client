@@ -14,6 +14,13 @@ export interface RoomResponse {
   message: string;
   room: RoomDetails;
 }
+export interface isParticipantRequest {
+  roomId: string;
+}
+export interface isParticipantResponse {
+  message: string;
+  isParticipant: boolean;
+}
 
 export const roomApi = Api.injectEndpoints({
   endpoints: (builder) => ({
@@ -23,6 +30,7 @@ export const roomApi = Api.injectEndpoints({
         method: "POST",
         body,
       }),
+      invalidatesTags: ["Room"],
     }),
     joinRoom: builder.mutation<RoomResponse, JoinRoomRequest>({
       query: ({ inviteCode }) => ({
@@ -33,11 +41,24 @@ export const roomApi = Api.injectEndpoints({
     getRoom: builder.query<{ room: RoomDetails }, string>({
       query: (roomId) => `room/get/${roomId}`,
     }),
+    getMyRooms: builder.query<{ rooms: RoomDetails[] }, void>({
+      query: () => "room/created",
+      providesTags: ["Room"],
+    }),
+    getJoinedRooms: builder.query<{ rooms: RoomDetails[] }, void>({
+      query: () => "room/joined",
+      providesTags: ["Room"],  
+    }),
     leaveRoom: builder.mutation<{ room: RoomDetails }, string>({
       query: (roomId) => ({
         url: `room/leave/${roomId}`,
         method: "POST",
       }),
+      invalidatesTags: ["Room"],
+    }),
+    isParticipant: builder.query<isParticipantResponse, isParticipantRequest>({
+      query: ({ roomId }) => `room/is-participant/${roomId}`,
+      providesTags: ["Room"],
     }),
   }),
   overrideExisting: false,
@@ -48,4 +69,8 @@ export const {
   useJoinRoomMutation,
   useGetRoomQuery,
   useLeaveRoomMutation,
+  useGetMyRoomsQuery,
+  useGetJoinedRoomsQuery,
+  useIsParticipantQuery,
+  useLazyIsParticipantQuery,
 } = roomApi;

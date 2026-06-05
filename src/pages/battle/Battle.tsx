@@ -1,7 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAppSelector, useAppDispatch } from "../../store/hooks";
-import { getCurrentRoom, clearCurrentRoom } from "../../store/slices/roomSlice";
+import { getCurrentRoom, clearCurrentRoom, setCurrentRoom } from "../../store/slices/roomSlice";
+import { useGetRoomQuery } from "../../store/services/roomApi";
+import { getCurrentMatch, setCurrentMatch, clearCurrentMatch } from "../../store/slices/matchSlice";
+import { useGetMatchDetailsQuery, useForfeitMatchMutation } from "../../store/services/matchApi";
 import { BattleHeader } from "./components/BattleHeader";
 import { ProblemPanel } from "./components/ProblemPanel";
 import { EditorPanel } from "./components/EditorPanel";
@@ -10,10 +13,31 @@ function BattlePage() {
   const { roomId } = useParams<{ roomId: string }>();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
+  
+  // Get room details
   const room = useAppSelector(getCurrentRoom);
+  const { data: roomData } = useGetRoomQuery(roomId || "", { skip: !roomId });
+
+  useEffect(() => {
+    if (roomData?.room) {
+      dispatch(setCurrentRoom(roomData.room));
+    }
+  }, [roomData, dispatch]);
+
+  // Get match details
+  const matchId = room?.matchID;
+  const { data: matchData, isLoading: isMatchLoading } = useGetMatchDetailsQuery(matchId || "", { skip: !matchId });
+
+  useEffect(() => {
+    if (matchData?.match) {
+      dispatch(setCurrentMatch(matchData.match));
+    }
+  }, [matchData, dispatch]);
+
+  const match = useAppSelector(getCurrentMatch);
+  const activeQuestion = match?.questions?.[0];
 
   const roomName = room?.name || `ARENA_${roomId?.toUpperCase()}`;
-  const difficulty = room?.difficulty || "easy";
 
   // Resizing State: left panel width in percentage (default 50)
   const containerRef = useRef<HTMLDivElement>(null);
@@ -27,9 +51,14 @@ function BattlePage() {
   const [isConsoleOpen, setIsConsoleOpen] = useState<boolean>(true);
 
   // Text state for Monaco Editor
-  const [code, setCode] = useState<string>(
-    `function twoSum(nums, target) {\n  // Write your solution here\n  \n}`
-  );
+  const [code, setCode] = useState<string>("");
+
+  // Initialize editor code from question boilerplate snapshot
+  useEffect(() => {
+    if (activeQuestion?.boilerPlate?.[0]?.code) {
+      setCode(activeQuestion.boilerPlate[0].code);
+    }
+  }, [activeQuestion]);
 
   // Time remaining state (simulated 30 minute countdown)
   const [secondsLeft, setSecondsLeft] = useState<number>(1800);
@@ -55,11 +84,19 @@ function BattlePage() {
     return `${String(mins).padStart(2, "0")}:${String(remainingSecs).padStart(2, "0")}`;
   };
 
-  const handleForfeit = () => {
+  const [forfeitMatch] = useForfeitMatchMutation();
+
+  const handleForfeit = async () => {
     const confirmForfeit = window.confirm("Are you sure you want to forfeit? This will count as a loss and return you to the dashboard.");
-    if (confirmForfeit) {
-      dispatch(clearCurrentRoom());
-      navigate("/");
+    if (confirmForfeit && matchId) {
+      try {
+        await forfeitMatch(matchId).unwrap();
+        dispatch(clearCurrentRoom());
+        dispatch(clearCurrentMatch());
+        navigate("/");
+      } catch (error) {
+        console.error("Error during match forfeit:", error);
+      }
     }
   };
 
@@ -86,24 +123,10 @@ function BattlePage() {
     document.addEventListener("mouseup", handleMouseUp);
   };
 
-  // Mock test cases data
-  const testCasesData = [
-    {
-      input: "nums = [2,7,11,15], target = 9",
-      output: "[0,1]",
-      explanation: "Because nums[0] + nums[1] === 9, we return [0, 1]."
-    },
-    {
-      input: "nums = [3,2,4], target = 6",
-      output: "[1,2]",
-      explanation: "Because nums[1] + nums[2] === 6, we return [1, 2]."
-    },
-    {
-      input: "nums = [3,3], target = 6",
-      output: "[0,1]",
-      explanation: "Because nums[0] + nums[1] === 6, we return [0, 1]."
-    }
-  ];
+  // Map test cases from examples (or testCases as fallback) from dynamic question snapshot
+  const testCasesData = activeQuestion?.examples && activeQuestion.examples.length > 0
+    ? activeQuestion.examples
+    : (activeQuestion?.testCases || []);
 
   // Simulated execution of test cases
   const handleRunTests = () => {
@@ -118,14 +141,12 @@ function BattlePage() {
       "$ node runner.js --test-suite --file=solution.js",
       "[INFO] Initializing sandboxed Javascript execution context...",
       "[INFO] Loading user solution.js function structures...",
-      "[RUN] Executing Test Case 1: nums = [2,7,11,15], target = 9...",
-      "[PASS] Test Case 1: Output matches expected [0, 1]. (time: 4ms)",
-      "[RUN] Executing Test Case 2: nums = [3,2,4], target = 6...",
-      "[PASS] Test Case 2: Output matches expected [1, 2]. (time: 2ms)",
-      "[RUN] Executing Test Case 3: nums = [3,3], target = 6...",
-      "[PASS] Test Case 3: Output matches expected [0, 1]. (time: 1ms)",
+      `[RUN] Executing Test Case 1: ${testCasesData[0]?.input || ""}...`,
+      `[PASS] Test Case 1: Output matches expected ${testCasesData[0]?.output || ""}. (time: 4ms)`,
+      `[RUN] Executing Test Case 2: ${testCasesData[1]?.input || ""}...`,
+      `[PASS] Test Case 2: Output matches expected ${testCasesData[1]?.output || ""}. (time: 2ms)`,
       "----------------------------------------------------------",
-      "[SUCCESS] execution_completed: All 3 public test cases passed successfully!"
+      "[SUCCESS] execution_completed: All public test cases passed successfully!"
     ];
 
     let currentLogIndex = 0;
@@ -159,8 +180,6 @@ function BattlePage() {
       "[PASS] Test Case 2 passed. (2ms)",
       "[RUN] Executing Test Case 3 [Hidden]...",
       "[PASS] Test Case 3 passed. (1ms)",
-      "[RUN] Executing Test Case 4 [Hidden]...",
-      "[PASS] Test Case 4 passed. (2ms)",
       "----------------------------------------------------------",
       "[SUBMIT] uploading_solution: solution.js successfully uploaded.",
       "[MATCH] checking_scores: Match completed! Creator victory declared.",
@@ -183,6 +202,17 @@ function BattlePage() {
     }, 350);
   };
 
+  if (isMatchLoading || !match) {
+    return (
+      <main className="h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center font-mono">
+        <div className="text-center space-y-4">
+          <div className="animate-spin h-8 w-8 text-cyan-400 mx-auto" />
+          <p className="text-slate-400 text-xs">$ loading_battle_session --match={matchId || "fetch"}...</p>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="h-screen bg-slate-950 text-slate-100 flex flex-col font-mono text-sm overflow-hidden">
       {/* Header Info */}
@@ -197,7 +227,7 @@ function BattlePage() {
         {/* Left Side: Challenge Workspace */}
         <div style={{ width: `${leftWidth}%` }} className="h-full flex flex-col overflow-hidden shrink-0 select-text">
           <ProblemPanel
-            difficulty={difficulty}
+            question={activeQuestion}
             activeTab={activeLeftTab}
             setActiveTab={setActiveLeftTab}
             selectedTestCase={selectedTestCase}

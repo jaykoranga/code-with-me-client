@@ -12,6 +12,10 @@ export interface MatchQuestion {
   name: string;
   description: string;
   difficulty: string;
+  category?: string[];
+  constraints?: string[];
+  examples?: Array<{ input: string; output: string }>;
+  testCases?: Array<{ input: string; output: string; visibility: string }>;
   boilerPlate: MatchQuestionBoilerPlate[];
 }
 
