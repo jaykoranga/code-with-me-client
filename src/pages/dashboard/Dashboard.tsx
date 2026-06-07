@@ -183,17 +183,17 @@ function DashboardPage() {
             </div>
 
             {/* Split layout: My Rooms vs Public Rooms */}
-            <div className="grid gap-8 md:grid-cols-2">
+            <div className="grid gap-8 md:grid-cols-1">
               <MyActiveRooms
                 rooms={myRooms}
                 onViewAll={() => handleAction("/my-rooms")}
                 onEnterRoom={handleEnterRoom}
               />
-              <PublicRooms
+              {/* <PublicRooms
                 rooms={mockPublicRooms}
                 onViewAll={() => handleAction("/public-rooms")}
                 onJoinRoom={handleQuickJoin}
-              />
+              /> */}
             </div>
           </div>
         )}

@@ -293,7 +293,7 @@ function BattlePage() {
 
   if (isMatchLoading || !match) {
     return (
-      <main className="h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center font-mono">
+      <main className="h-[calc(100vh-61px)] bg-slate-950 text-slate-100 flex flex-col items-center justify-center font-mono">
         <div className="text-center space-y-4">
           <div className="animate-spin h-8 w-8 text-cyan-400 mx-auto" />
           <p className="text-slate-400 text-xs">$ loading_battle_session --match={matchId || "fetch"}...</p>
@@ -303,7 +303,7 @@ function BattlePage() {
   }
 
   return (
-    <main className="h-screen bg-slate-950 text-slate-100 flex flex-col font-mono text-sm overflow-hidden">
+    <main className="h-[calc(100vh-61px)] bg-slate-950 text-slate-100 flex flex-col font-mono text-sm overflow-hidden">
       {/* Header Info */}
       <BattleHeader
         roomName={roomName}

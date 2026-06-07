@@ -37,12 +37,9 @@ function AppContent() {
     }
   }, [data, dispatch]);
 
-  // Hide the global Navbar on the battle page
-  const showNavbar = !location.pathname.startsWith("/battle/");
-
   return (
     <>
-      {showNavbar && <Navbar />}
+      <Navbar />
       <Routes>
         <Route path={ROUTES.dashboard} element={<DashboardPage />} />
         <Route path={ROUTES.signIn} element={<SignInPage />} />
