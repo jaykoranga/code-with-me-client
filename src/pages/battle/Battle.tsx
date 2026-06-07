@@ -5,6 +5,7 @@ import { getCurrentRoom, clearCurrentRoom, setCurrentRoom } from "../../store/sl
 import { useGetRoomQuery } from "../../store/services/roomApi";
 import { getCurrentMatch, setCurrentMatch, clearCurrentMatch } from "../../store/slices/matchSlice";
 import { useGetMatchDetailsQuery, useForfeitMatchMutation } from "../../store/services/matchApi";
+import { useRunCodeMutation, useSubmitCodeMutation } from "../../store/services/submissionApi";
 import { BattleHeader } from "./components/BattleHeader";
 import { ProblemPanel } from "./components/ProblemPanel";
 import { EditorPanel } from "./components/EditorPanel";
@@ -50,15 +51,44 @@ function BattlePage() {
   const [activeConsoleTab, setActiveConsoleTab] = useState<"output" | "problems">("output");
   const [isConsoleOpen, setIsConsoleOpen] = useState<boolean>(true);
 
-  // Text state for Monaco Editor
+  // Text state for Monaco Editor and language support
   const [code, setCode] = useState<string>("");
+  const [selectedLanguage, setSelectedLanguage] = useState<string>("javascript");
+  const [codeMap, setCodeMap] = useState<Record<string, string>>({});
 
-  // Initialize editor code from question boilerplate snapshot
+  // Initialize editor code and map from question boilerplate snapshot
   useEffect(() => {
-    if (activeQuestion?.boilerPlate?.[0]?.code) {
-      setCode(activeQuestion.boilerPlate[0].code);
+    if (activeQuestion?.boilerPlate) {
+      const initialMap: Record<string, string> = {};
+      activeQuestion.boilerPlate.forEach((bp: any) => {
+        initialMap[bp.language] = bp.code || "";
+      });
+      setCodeMap(initialMap);
+
+      // Default to javascript if present, otherwise first available
+      const hasJs = activeQuestion.boilerPlate.some((bp: any) => bp.language === "javascript");
+      const defaultLang = hasJs ? "javascript" : (activeQuestion.boilerPlate[0]?.language || "javascript");
+      setSelectedLanguage(defaultLang);
+      setCode(initialMap[defaultLang] || "");
     }
   }, [activeQuestion]);
+
+  const handleLanguageChange = (newLang: string) => {
+    // Save current code for the old language
+    setCodeMap((prev) => ({
+      ...prev,
+      [selectedLanguage]: code,
+    }));
+    // Switch to new language
+    setSelectedLanguage(newLang);
+    // Load from map if exists, otherwise load boilerplate code
+    if (codeMap[newLang] !== undefined) {
+      setCode(codeMap[newLang]);
+    } else {
+      const bp = activeQuestion?.boilerPlate?.find((b: any) => b.language === newLang);
+      setCode(bp?.code || "");
+    }
+  };
 
   // Time remaining state (simulated 30 minute countdown)
   const [secondsLeft, setSecondsLeft] = useState<number>(1800);
@@ -85,6 +115,8 @@ function BattlePage() {
   };
 
   const [forfeitMatch] = useForfeitMatchMutation();
+  const [runCode] = useRunCodeMutation();
+  const [submitCode] = useSubmitCodeMutation();
 
   const handleForfeit = async () => {
     const confirmForfeit = window.confirm("Are you sure you want to forfeit? This will count as a loss and return you to the dashboard.");
@@ -128,78 +160,123 @@ function BattlePage() {
     ? activeQuestion.examples
     : (activeQuestion?.testCases || []);
 
-  // Simulated execution of test cases
-  const handleRunTests = () => {
-    if (runStatus === "running") return;
+  // Actual execution of public test cases
+  const handleRunTests = async () => {
+    if (runStatus === "running" || !activeQuestion?.id) return;
 
     setIsConsoleOpen(true);
     setActiveConsoleTab("output");
     setRunStatus("running");
-    setConsoleLogs([]);
+    setConsoleLogs([
+      `$ execute_tests --lang=${selectedLanguage}`,
+      "[INFO] Compiling and running code against public test cases...",
+    ]);
 
-    const logs = [
-      "$ node runner.js --test-suite --file=solution.js",
-      "[INFO] Initializing sandboxed Javascript execution context...",
-      "[INFO] Loading user solution.js function structures...",
-      `[RUN] Executing Test Case 1: ${testCasesData[0]?.input || ""}...`,
-      `[PASS] Test Case 1: Output matches expected ${testCasesData[0]?.output || ""}. (time: 4ms)`,
-      `[RUN] Executing Test Case 2: ${testCasesData[1]?.input || ""}...`,
-      `[PASS] Test Case 2: Output matches expected ${testCasesData[1]?.output || ""}. (time: 2ms)`,
-      "----------------------------------------------------------",
-      "[SUCCESS] execution_completed: All public test cases passed successfully!"
-    ];
+    try {
+      const response = await runCode({
+        questionId: activeQuestion.id,
+        language: selectedLanguage,
+        code
+      }).unwrap();
 
-    let currentLogIndex = 0;
-    const interval = setInterval(() => {
-      if (currentLogIndex < logs.length) {
-        setConsoleLogs((prev) => [...prev, logs[currentLogIndex]]);
-        currentLogIndex++;
-      } else {
-        clearInterval(interval);
+      const newLogs = [
+        `$ execute_tests --lang=${selectedLanguage}`,
+        "[INFO] Compiling and running code against public test cases...",
+      ];
+
+      response.results.forEach((res, index) => {
+        newLogs.push(`\n[RUN] Test Case ${index + 1}:`);
+        newLogs.push(`Input: ${res.input}`);
+        newLogs.push(`Expected: ${res.expected}`);
+        newLogs.push(`Actual: ${res.actual}`);
+        if (res.stdout) {
+          newLogs.push(`Stdout: ${res.stdout.trim()}`);
+        }
+        if (res.stderr) {
+          newLogs.push(`Stderr: ${res.stderr.trim()}`);
+        }
+        newLogs.push(`Status: ${res.passed ? "PASS" : "FAIL"}`);
+      });
+
+      newLogs.push("----------------------------------------------------------");
+      if (response.passed) {
+        newLogs.push("[SUCCESS] execution_completed: All public test cases passed successfully!");
         setRunStatus("success");
+      } else {
+        newLogs.push("[FAIL] execution_completed: Some test cases failed.");
+        setRunStatus("error");
       }
-    }, 300);
+
+      setConsoleLogs(newLogs);
+    } catch (err: any) {
+      console.error("Run tests error:", err);
+      const errMsg = err.data?.message || err.message || "Unknown error";
+      setConsoleLogs([
+        `$ execute_tests --lang=${selectedLanguage}`,
+        `[ERROR] Execution failed: ${errMsg}`
+      ]);
+      setRunStatus("error");
+    }
   };
 
-  // Simulated code submission
-  const handleSubmitSolution = () => {
-    if (runStatus === "running") return;
+  // Actual evaluation and saving of solution
+  const handleSubmitSolution = async () => {
+    if (runStatus === "running" || !activeQuestion?.id) return;
 
     setIsConsoleOpen(true);
     setActiveConsoleTab("output");
     setRunStatus("running");
-    setConsoleLogs([]);
+    setConsoleLogs([
+      `$ submit_solution --lang=${selectedLanguage}`,
+      "[INFO] Uploading code and running complete test suite...",
+    ]);
 
-    const logs = [
-      "$ node runner.js --submit --file=solution.js --env=prod",
-      "[INFO] Uploading solution.js script block...",
-      "[INFO] Running complete test suite including hidden test cases...",
-      "[RUN] Executing Test Case 1 [Public]...",
-      "[PASS] Test Case 1 passed. (3ms)",
-      "[RUN] Executing Test Case 2 [Public]...",
-      "[PASS] Test Case 2 passed. (2ms)",
-      "[RUN] Executing Test Case 3 [Hidden]...",
-      "[PASS] Test Case 3 passed. (1ms)",
-      "----------------------------------------------------------",
-      "[SUBMIT] uploading_solution: solution.js successfully uploaded.",
-      "[MATCH] checking_scores: Match completed! Creator victory declared.",
-      "[COMPLETED] Redirecting to Lobby..."
-    ];
+    try {
+      const response = await submitCode({
+        questionId: activeQuestion.id,
+        language: selectedLanguage,
+        code,
+        matchId: matchId || undefined
+      }).unwrap();
 
-    let currentLogIndex = 0;
-    const interval = setInterval(() => {
-      if (currentLogIndex < logs.length) {
-        setConsoleLogs((prev) => [...prev, logs[currentLogIndex]]);
-        currentLogIndex++;
-      } else {
-        clearInterval(interval);
+      const newLogs = [
+        `$ submit_solution --lang=${selectedLanguage}`,
+        "[INFO] Uploading code and running complete test suite...",
+      ];
+
+      response.results.forEach((res, index) => {
+        const typeLabel = res.visibility === "public" ? "Public" : "Hidden";
+        newLogs.push(`[RUN] Executing Test Case ${index + 1} [${typeLabel}] -> ${res.passed ? "PASS" : "FAIL"}`);
+      });
+
+      newLogs.push("----------------------------------------------------------");
+
+      if (response.submission.status === "accepted") {
+        newLogs.push(`[SUCCESS] Solution Accepted! Passed ${response.submission.passedCount}/${response.submission.totalCount} test cases.`);
+       
         setRunStatus("success");
-        setTimeout(() => {
-          alert("VICTORY! All public and hidden test cases passed. Returning to Lobby.");
-          navigate(`/room/${roomId}`);
-        }, 1000);
+        setConsoleLogs(newLogs);
+
+        
+      } else {
+        newLogs.push(`[FAIL] Solution Rejected: ${response.submission.status.toUpperCase()}`);
+        if (response.submission.error) {
+          newLogs.push(`Details: ${response.submission.error}`);
+        } else {
+          newLogs.push(`Passed ${response.submission.passedCount}/${response.submission.totalCount} test cases.`);
+        }
+        setRunStatus("error");
+        setConsoleLogs(newLogs);
       }
-    }, 350);
+    } catch (err: any) {
+      console.error("Submit code error:", err);
+      const errMsg = err.data?.message || err.message || "Unknown error";
+      setConsoleLogs([
+        `$ submit_solution --lang=${selectedLanguage}`,
+        `[ERROR] Submission failed: ${errMsg}`
+      ]);
+      setRunStatus("error");
+    }
   };
 
   if (isMatchLoading || !match) {
@@ -247,7 +324,9 @@ function BattlePage() {
           <EditorPanel
             code={code}
             setCode={setCode}
-            language="javascript"
+            language={selectedLanguage}
+            availableLanguages={activeQuestion?.boilerPlate?.map((bp: any) => bp.language) || []}
+            onLanguageChange={handleLanguageChange}
             isConsoleOpen={isConsoleOpen}
             setIsConsoleOpen={setIsConsoleOpen}
             activeConsoleTab={activeConsoleTab}

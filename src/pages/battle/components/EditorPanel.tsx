@@ -5,6 +5,8 @@ interface EditorPanelProps {
   code: string;
   setCode: (code: string) => void;
   language: string;
+  availableLanguages?: string[];
+  onLanguageChange?: (lang: string) => void;
   isConsoleOpen: boolean;
   setIsConsoleOpen: (open: boolean) => void;
   activeConsoleTab: "output" | "problems";
@@ -15,10 +17,18 @@ interface EditorPanelProps {
   onSubmitSolution: () => void;
 }
 
+const getEditorLanguage = (lang: string) => {
+  const normalized = lang.toLowerCase();
+  if (normalized === "c++" || normalized === "cpp") return "cpp";
+  return normalized;
+};
+
 export const EditorPanel: React.FC<EditorPanelProps> = ({
   code,
   setCode,
   language,
+  availableLanguages = [],
+  onLanguageChange,
   isConsoleOpen,
   setIsConsoleOpen,
   activeConsoleTab,
@@ -82,17 +92,20 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
           solution.js
         </div>
         
-        {/* Language Selection: JS Locked */}
+        {/* Dynamic Language Selection */}
         <div className="flex items-center space-x-2">
-          <span className="text-slate-500 text-[10px] uppercase">LANGUAGE:</span>
+          <span className="text-slate-500 text-[10px] uppercase font-bold">LANGUAGE:</span>
           <select
-            disabled
             value={language}
-            className="bg-slate-950 border border-slate-800 rounded px-2 py-0.5 text-slate-300 font-bold text-xs select-none cursor-not-allowed opacity-90 focus:outline-none"
+            onChange={(e) => onLanguageChange?.(e.target.value)}
+            className="bg-slate-950 border border-slate-800 rounded px-2.5 py-1 text-slate-300 font-bold text-xs select-none cursor-pointer focus:outline-none focus:border-cyan-500/50 hover:border-slate-700 transition-colors"
           >
-            <option value="javascript">JavaScript (Node v18)</option>
+            {availableLanguages.map((lang) => (
+              <option key={lang} value={lang}>
+                {lang === "javascript" ? "JavaScript" : lang === "C++" ? "C++ (GCC 13)" : lang}
+              </option>
+            ))}
           </select>
-          <span className="text-slate-600 text-xs" title="Locked to JS for this room">🔒</span>
         </div>
       </div>
 
@@ -108,7 +121,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
         >
           <Editor
             height="100%"
-            language="javascript"
+            language={getEditorLanguage(language)}
             theme="vs-dark"
             value={code}
             onChange={(value) => setCode(value || "")}
@@ -232,9 +245,9 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
 
       {/* Action Footer Button Panel */}
       <div className="bg-slate-900 border-t border-slate-800 p-4 shrink-0 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="text-[11px] text-slate-500 flex items-center space-x-1.5 select-none">
+        <div className="text-[11px] text-slate-500 flex items-center space-x-1.5 select-none font-bold">
           <span className={`w-2.5 h-2.5 rounded-full ${runStatus === "running" ? "bg-cyan-500 animate-ping" : "bg-emerald-500"}`} />
-          <span>env: nodejs_sandbox_v18</span>
+          <span>env: {language === "javascript" ? "nodejs_sandbox_v20" : language === "C++" ? "cpp_gcc13_sandbox" : `${language.toLowerCase()}_sandbox`}</span>
         </div>
         
         {/* Execute actions */}
