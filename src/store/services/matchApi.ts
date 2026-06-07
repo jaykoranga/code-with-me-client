@@ -25,6 +25,7 @@ export interface MatchDetails {
   players: string[];
   questions: MatchQuestion[];
   startedAt: string;
+  expiresAt?: string;
   winner?: string;
   resultType?: string;
 }

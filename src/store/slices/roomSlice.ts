@@ -16,6 +16,7 @@ export interface RoomDetails {
   inviteCode: string;
   numberOfUsers: number;
   numberOfQuestions: number;
+  matchDuration: number;
   status: string;
   createdBy: string;
   participants: string[];

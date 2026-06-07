@@ -90,7 +90,7 @@ function BattlePage() {
     }
   };
 
-  // Time remaining state (simulated 30 minute countdown)
+  // Time remaining state
   const [secondsLeft, setSecondsLeft] = useState<number>(1800);
 
   // Simulated running states
@@ -100,13 +100,25 @@ function BattlePage() {
   // Selected test case to view in test suite tab (0, 1, 2)
   const [selectedTestCase, setSelectedTestCase] = useState<number>(0);
 
-  // Timer useEffect
+  // Timer useEffect linked to real expiration time
   useEffect(() => {
-    const timer = setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
+    if (!match?.expiresAt) {
+      const timer = setInterval(() => {
+        setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+      }, 1000);
+      return () => clearInterval(timer);
+    }
+
+    const updateTimer = () => {
+      const expiresTime = new Date(match.expiresAt!).getTime();
+      const diff = Math.max(0, Math.floor((expiresTime - Date.now()) / 1000));
+      setSecondsLeft(diff);
+    };
+
+    updateTimer();
+    const timer = setInterval(updateTimer, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [match?.expiresAt]);
 
   const formatTime = (secs: number) => {
     const mins = Math.floor(secs / 60);

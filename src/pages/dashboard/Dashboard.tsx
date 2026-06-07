@@ -92,10 +92,20 @@ function DashboardPage() {
   };
 
   // Handle Room Creation
-  const handleCreateRoomSubmit = async (difficulty: string, maxParticipants: number) => {
+  const handleCreateRoomSubmit = async (
+    difficulty: string,
+    maxParticipants: number,
+    numberOfQuestions: number,
+    matchDuration: number
+  ) => {
     try {
       setCreateError(null);
-      const response = await createRoom({ difficulty, maxParticipants }).unwrap();
+      const response = await createRoom({
+        difficulty,
+        maxParticipants,
+        numberOfQuestions,
+        matchDuration,
+      }).unwrap();
       dispatch(setCurrentRoom(response.room));
       console.log("room is created", response);
       setIsCreateOpen(false);

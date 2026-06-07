@@ -3,7 +3,7 @@ import React, { useState } from "react";
 interface CreateRoomModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (difficulty: string, maxParticipants: number) => Promise<void>;
+  onSubmit: (difficulty: string, maxParticipants: number, numberOfQuestions: number, matchDuration: number) => Promise<void>;
   isLoading: boolean;
   errorMsg: string | null;
 }
@@ -17,12 +17,14 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
 }) => {
   const [difficulty, setDifficulty] = useState<string>("easy");
   const [maxParticipants, setMaxParticipants] = useState<number>(2);
+  const [numberOfQuestions, setNumberOfQuestions] = useState<number>(3);
+  const [matchDuration, setMatchDuration] = useState<number>(20);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(difficulty, maxParticipants);
+    onSubmit(difficulty, maxParticipants, numberOfQuestions, matchDuration);
   };
 
   return (
@@ -51,7 +53,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
           {/* Live Terminal Command Preview */}
           <div className="p-3 bg-slate-950 border border-slate-800/80 rounded text-xs text-slate-300">
             <span className="text-emerald-500">guest@codewithme:~$</span>{" "}
-            create_lobby --diff={difficulty} --max={maxParticipants}
+            create_lobby --diff={difficulty} --max={maxParticipants} --questions={numberOfQuestions} --timer={matchDuration}m
             <span className="animate-pulse ml-1 text-cyan-400">_</span>
           </div>
 
@@ -105,6 +107,58 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                     }`}
                   >
                     {num}P
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Questions Selector */}
+          <div className="space-y-2">
+            <label className="text-slate-400 text-xs block uppercase tracking-wider">
+              --questions
+            </label>
+            <div className="grid grid-cols-4 gap-3">
+              {[1, 2, 3, 5].map((num) => {
+                const isSelected = numberOfQuestions === num;
+                return (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setNumberOfQuestions(num)}
+                    className={`py-2 rounded border text-center transition-all ${
+                      isSelected
+                        ? "border-cyan-500 text-cyan-400 bg-cyan-950/10 shadow-[0_0_8px_rgba(0,0,0,0.5)]"
+                        : "border-slate-800 text-slate-400 hover:border-slate-700 bg-transparent"
+                    }`}
+                  >
+                    {num} Q
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Match Timer Selector */}
+          <div className="space-y-2">
+            <label className="text-slate-400 text-xs block uppercase tracking-wider">
+              --timer
+            </label>
+            <div className="grid grid-cols-4 gap-3">
+              {[10, 15, 20, 30].map((mins) => {
+                const isSelected = matchDuration === mins;
+                return (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => setMatchDuration(mins)}
+                    className={`py-2 rounded border text-center transition-all ${
+                      isSelected
+                        ? "border-cyan-500 text-cyan-400 bg-cyan-950/10 shadow-[0_0_8px_rgba(0,0,0,0.5)]"
+                        : "border-slate-800 text-slate-400 hover:border-slate-700 bg-transparent"
+                    }`}
+                  >
+                    {mins} Min
                   </button>
                 );
               })}

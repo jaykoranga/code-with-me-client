@@ -4,6 +4,8 @@ import { RoomDetails } from "../slices/roomSlice";
 export interface CreateRoomRequest {
   difficulty: string;
   maxParticipants: number;
+  numberOfQuestions?: number;
+  matchDuration?: number;
 }
 
 export interface JoinRoomRequest {
