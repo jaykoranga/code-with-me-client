@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import { ROUTES } from "./constants/routes";
 import DashboardPage from "./pages/dashboard/Dashboard";
@@ -14,7 +14,6 @@ import { setAuthSession, STATUS } from "./store/slices/authSlice";
 function AppContent() {
   const dispatch = useAppDispatch();
   const { data } = useGetMeQuery();
-  const location = useLocation();
 
   useEffect(() => {
     if (data) {

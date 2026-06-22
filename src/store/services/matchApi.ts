@@ -50,15 +50,18 @@ export const matchApi = Api.injectEndpoints({
         method: "POST",
         body,
       }),
+      invalidatesTags: ["Match", "Room"],
     }),
     getMatchDetails: builder.query<MatchResponse, string>({
       query: (matchId) => `match/${matchId}`,
+      providesTags: ["Match"],
     }),
     forfeitMatch: builder.mutation<ForfeitResponse, string>({
       query: (matchId) => ({
         url: `match/${matchId}/forfeit`,
         method: "POST",
       }),
+      invalidatesTags: ["Match"],
     }),
   }),
   overrideExisting: false,

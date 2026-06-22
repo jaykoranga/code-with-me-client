@@ -6,6 +6,7 @@ import { useGetRoomQuery } from "../../store/services/roomApi";
 import { getCurrentMatch, setCurrentMatch, clearCurrentMatch } from "../../store/slices/matchSlice";
 import { useGetMatchDetailsQuery, useForfeitMatchMutation } from "../../store/services/matchApi";
 import { useRunCodeMutation, useSubmitCodeMutation } from "../../store/services/submissionApi";
+import { getUserId } from "../../store/slices/authSlice";
 import { BattleHeader } from "./components/BattleHeader";
 import { ProblemPanel } from "./components/ProblemPanel";
 import { EditorPanel } from "./components/EditorPanel";
@@ -35,8 +36,11 @@ function BattlePage() {
     }
   }, [matchData, dispatch]);
 
+  // Track the active question inside the match
+  const [activeQuestionIndex, setActiveQuestionIndex] = useState<number>(0);
   const match = useAppSelector(getCurrentMatch);
-  const activeQuestion = match?.questions?.[0];
+  const activeQuestion = match?.questions?.[activeQuestionIndex];
+  const userId = useAppSelector(getUserId);
 
   const roomName = room?.name || `ARENA_${roomId?.toUpperCase()}`;
 
@@ -54,40 +58,75 @@ function BattlePage() {
   // Text state for Monaco Editor and language support
   const [code, setCode] = useState<string>("");
   const [selectedLanguage, setSelectedLanguage] = useState<string>("javascript");
-  const [codeMap, setCodeMap] = useState<Record<string, string>>({});
 
-  // Initialize editor code and map from question boilerplate snapshot
+  // Initialize editor code and map from question boilerplate snapshot, checking localStorage first
   useEffect(() => {
-    if (activeQuestion?.boilerPlate) {
+    if (activeQuestion) {
+      const qId = activeQuestion.id || (activeQuestion as any)._id;
+
+      // Load default boilerplates into map
       const initialMap: Record<string, string> = {};
       activeQuestion.boilerPlate.forEach((bp: any) => {
         initialMap[bp.language] = bp.code || "";
       });
-      setCodeMap(initialMap);
 
-      // Default to javascript if present, otherwise first available
+      // Choose default language: javascript if present, otherwise first available
       const hasJs = activeQuestion.boilerPlate.some((bp: any) => bp.language === "javascript");
       const defaultLang = hasJs ? "javascript" : (activeQuestion.boilerPlate[0]?.language || "javascript");
       setSelectedLanguage(defaultLang);
-      setCode(initialMap[defaultLang] || "");
+
+      // Check localStorage first for this specific question and language
+      const storageKey = `codeWithMe_code_${userId || "guest"}_${matchId || "temp"}_${qId}_${defaultLang}`;
+      const savedCode = localStorage.getItem(storageKey);
+      
+      if (savedCode !== null) {
+        setCode(savedCode);
+      } else {
+        setCode(initialMap[defaultLang] || "");
+      }
     }
-  }, [activeQuestion]);
+  }, [activeQuestion, userId, matchId]);
+
+  // Handle local code changes and write them to localStorage
+  const handleCodeChange = (newCode: string) => {
+    setCode(newCode);
+    if (activeQuestion) {
+      const qId = activeQuestion.id || (activeQuestion as any)._id;
+      const storageKey = `codeWithMe_code_${userId || "guest"}_${matchId || "temp"}_${qId}_${selectedLanguage}`;
+      localStorage.setItem(storageKey, newCode);
+    }
+  };
 
   const handleLanguageChange = (newLang: string) => {
-    // Save current code for the old language
-    setCodeMap((prev) => ({
-      ...prev,
-      [selectedLanguage]: code,
-    }));
     // Switch to new language
     setSelectedLanguage(newLang);
-    // Load from map if exists, otherwise load boilerplate code
-    if (codeMap[newLang] !== undefined) {
-      setCode(codeMap[newLang]);
-    } else {
-      const bp = activeQuestion?.boilerPlate?.find((b: any) => b.language === newLang);
-      setCode(bp?.code || "");
+
+    // Retrieve from localStorage or fallback to defaults
+    if (activeQuestion) {
+      const qId = activeQuestion.id || (activeQuestion as any)._id;
+      const storageKey = `codeWithMe_code_${userId || "guest"}_${matchId || "temp"}_${qId}_${newLang}`;
+      const savedCode = localStorage.getItem(storageKey);
+      
+      if (savedCode !== null) {
+        setCode(savedCode);
+      } else {
+        // Load default boilerplate code
+        const bp = activeQuestion.boilerPlate.find((b: any) => b.language === newLang);
+        setCode(bp?.code || "");
+      }
     }
+  };
+
+  const handleQuestionSelect = (index: number) => {
+    // Save current code for the old question in localStorage
+    if (activeQuestion) {
+      const qId = activeQuestion.id || (activeQuestion as any)._id;
+      const storageKey = `codeWithMe_code_${userId || "guest"}_${matchId || "temp"}_${qId}_${selectedLanguage}`;
+      localStorage.setItem(storageKey, code);
+    }
+
+    // Switch active index
+    setActiveQuestionIndex(index);
   };
 
   // Time remaining state
@@ -309,6 +348,9 @@ function BattlePage() {
         roomName={roomName}
         formattedTime={formatTime(secondsLeft)}
         onForfeit={handleForfeit}
+        questions={match?.questions}
+        activeQuestionIndex={activeQuestionIndex}
+        onSelectQuestion={handleQuestionSelect}
       />
 
       {/* Main Resizable Panels */}
@@ -335,7 +377,7 @@ function BattlePage() {
         <div style={{ width: `${100 - leftWidth}%` }} className="h-full flex flex-col overflow-hidden shrink-0 select-text">
           <EditorPanel
             code={code}
-            setCode={setCode}
+            setCode={handleCodeChange}
             language={selectedLanguage}
             availableLanguages={activeQuestion?.boilerPlate?.map((bp: any) => bp.language) || []}
             onLanguageChange={handleLanguageChange}

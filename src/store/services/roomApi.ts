@@ -42,6 +42,7 @@ export const roomApi = Api.injectEndpoints({
     }),
     getRoom: builder.query<{ room: RoomDetails }, string>({
       query: (roomId) => `room/get/${roomId}`,
+      providesTags: ["Room"],
     }),
     getMyRooms: builder.query<{ rooms: RoomDetails[] }, void>({
       query: () => "room/created",

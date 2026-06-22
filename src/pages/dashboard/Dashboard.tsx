@@ -6,7 +6,6 @@ import { mockPublicRooms } from "../../data/mockDashboardData";
 import { WelcomeBanner } from "./components/WelcomeBanner";
 import { BattleStats } from "./components/BattleStats";
 import { MyActiveRooms } from "./components/MyActiveRooms";
-import { PublicRooms } from "./components/PublicRooms";
 import { LandingPreview } from "./components/LandingPreview";
 import { useState } from "react";
 import { setCurrentRoom } from "../../store/slices/roomSlice";
@@ -137,19 +136,6 @@ function DashboardPage() {
       } else {
         setJoinError(err.data?.message || "Failed to join room. Please check if the code is correct.");
       }
-    }
-  };
-
-  // Quick Action from Public Rooms grid
-  const handleQuickJoin = async (_roomId: string, inviteCode: string) => {
-    try {
-      const response = await joinRoom({ inviteCode }).unwrap();
-      dispatch(setCurrentRoom(response.room));
-      navigate(`/room/${response.room.id}`);
-    } catch (err: any) {
-      console.error("Quick Join Error:", err);
-      const msg = err.data?.message || "Failed to join room. Check if the room is full.";
-      alert(`[ERROR] join_lobby: ${msg}`);
     }
   };
 
